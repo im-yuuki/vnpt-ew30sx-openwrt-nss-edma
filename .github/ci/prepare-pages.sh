@@ -69,6 +69,9 @@ HTML
 		printf '<h2>%s</h2>\n<ul>\n' "$name"
 		printf '<li>NOR: <a href="%s/nor/firmware/%s-nor-squashfs-kernel.itb">kernel FIT</a> · <a href="%s/nor/firmware/%s-nor-squashfs-rootfs.squashfs">rootfs</a>' \
 			"$name" "$prefix" "$name" "$prefix"
+		if [[ -s "$site/$name/nor/firmware/$prefix-nor-squashfs-sysupgrade.bin" ]]; then
+			printf ' · <a href="%s/nor/firmware/%s-nor-squashfs-sysupgrade.bin">sysupgrade (writable NOR builds only)</a>' "$name" "$prefix"
+		fi
 		printf ' · <a href="%s/nor/firmware/sha256sums">SHA-256</a> · <a href="%s/nor/apk/target/packages.adb">APK target index</a></li>\n' \
 			"$name" "$name"
 		printf '<li>RAM: <a href="%s/ram/firmware/%s-initramfs-uImage.itb">RAM FIT</a>' "$name" "$prefix"

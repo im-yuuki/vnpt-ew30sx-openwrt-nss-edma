@@ -353,15 +353,16 @@ jobs:
               name=${file##*/}
               case "$name" in
                 sha256sums) continue ;;
-                *.itb|*.squashfs) cp "$file" "release/$name" ;;
+                *.itb|*.squashfs|*-sysupgrade.bin) cp "$file" "release/$name" ;;
                 *) cp "$file" "release/$flavor-$name" ;;
               esac
             done
             tar -czf "release/$TAG-$flavor-apk-feed.tar.gz" -C "$feed" .
           done
-          (cd release && sha256sum -- *.itb *.squashfs *.tar.gz >sha256sums)
+          (cd release && sha256sum -- *.itb *.squashfs *-sysupgrade.bin *.tar.gz >sha256sums)
           printf '%s\n' \
             'EW30SX experimental build. The split NOR pair is not a factory or sysupgrade image.' \
+            'Use sysupgrade.bin only from a NOR build with writable HLOS and rootfs. Never force an upgrade.' \
             'Never flash the RAM FIT. Keep each profile with its own signed APK feeds.' \
             "Build log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >release-notes.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \

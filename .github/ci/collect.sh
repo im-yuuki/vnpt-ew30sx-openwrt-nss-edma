@@ -14,7 +14,7 @@ required=(apk-mbedtls dnsmasq dropbear firewall4 nftables-json odhcp6c odhcpd-ip
 	squashfs-tools-unsquashfs wpad-mbedtls)
 case "$flavor" in
 nor)
-	images=("$prefix-nor-squashfs-kernel.itb" "$prefix-nor-squashfs-rootfs.squashfs")
+	images=("$prefix-nor-squashfs-kernel.itb" "$prefix-nor-squashfs-rootfs.squashfs" "$prefix-nor-squashfs-sysupgrade.bin")
 	required+=(luci-ssl uhttpd luci-app-nss luci-app-sqm nssinfo sqm-scripts-nss)
 	;;
 ram)
@@ -31,6 +31,21 @@ done
 if [[ "$flavor" == nor ]]; then
 	(( $(stat -c %s "$target/${images[0]}") <= 5 * 1024 * 1024 ))
 	(( $(stat -c %s "$target/${images[1]}") <= 19968 * 1024 ))
+	combined="$target/${images[2]}"
+	cmp -n "$(stat -c %s "$target/${images[0]}")" "$target/${images[0]}" "$combined"
+	cmp -n "$(stat -c %s "$target/${images[1]}")" "$target/${images[1]}" "$combined" 0 5242880
+	staging_dir/host/bin/fwtool -i - "$combined" | python3 -c 'import json,sys; assert json.load(sys.stdin)["supported_devices"] == ["vnpt,ew30sx"]'
+	python3 - "$combined" <<'PY'
+import pathlib, sys
+image = pathlib.Path(sys.argv[1]).read_bytes()
+assert image[:4] == bytes.fromhex('d00dfeed') and b'config@mp02.1' in image[:5242880]
+assert image[5242880:5242884] == b'hsqs'
+assert 40 < int.from_bytes(image[4:8], 'big') <= 5242880
+used = int.from_bytes(image[5242920:5242928], 'little')
+marker = len(image) // 65536 * 65536
+assert used > 96 and 5242880 + (used + 65535) // 65536 * 65536 == marker
+assert len(image) <= 25690112 and image[marker:marker+4] == bytes.fromhex('deadc0de')
+PY
 fi
 
 # The target-level manifest omits profile-only packages. CI builds one profile

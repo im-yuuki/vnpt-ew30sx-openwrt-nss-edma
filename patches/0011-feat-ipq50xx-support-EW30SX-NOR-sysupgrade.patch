@@ -1,0 +1,115 @@
+diff --git a/target/linux/qualcommax/dts/ipq5018-vnpt-ew30sx-nor.dts b/target/linux/qualcommax/dts/ipq5018-vnpt-ew30sx-nor.dts
+index b757979..7154558 100644
+--- a/target/linux/qualcommax/dts/ipq5018-vnpt-ew30sx-nor.dts
++++ b/target/linux/qualcommax/dts/ipq5018-vnpt-ew30sx-nor.dts
+@@ -19,14 +19,11 @@
+ 			partition@220000 {
+ 				label = "0:HLOS";
+ 				reg = <0x220000 0x500000>;
+-				read-only;
+ 			};
+ 
+ 			partition@720000 {
+ 				label = "rootfs";
+ 				reg = <0x720000 0x1400000>;
+-				/* mtdsplit registers writable rootfs_data as a sibling. */
+-				read-only;
+ 			};
+ 		};
+ 	};
+diff --git a/target/linux/qualcommax/image/ipq50xx.mk b/target/linux/qualcommax/image/ipq50xx.mk
+index 4f7ffa9..a9e528b 100644
+--- a/target/linux/qualcommax/image/ipq50xx.mk
++++ b/target/linux/qualcommax/image/ipq50xx.mk
+@@ -1021,7 +1021,9 @@ define Device/vnpt_ew30sx-nor
+ 	# Keep at least 512 KiB of the 20 MiB rootfs partition for JFFS2.
+ 	IMAGE_SIZE := 19968k
+ 	FILESYSTEMS := squashfs
+-	IMAGES := kernel.itb rootfs.squashfs
++	IMAGES := kernel.itb rootfs.squashfs sysupgrade.bin
++	IMAGE/sysupgrade.bin := append-kernel | check-size $$(KERNEL_SIZE) | pad-to $$(KERNEL_SIZE) | \
++		append-rootfs | pad-rootfs | check-size 25088k | append-metadata
+ 	IMAGE/kernel.itb := append-kernel | check-size $$(KERNEL_SIZE)
+ 	IMAGE/rootfs.squashfs := append-rootfs | pad-rootfs | check-size $$(IMAGE_SIZE)
+ endef
+diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+index 1b45ae2..63c8f8b 100644
+--- a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
++++ b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+@@ -382,11 +382,64 @@ cudy_p5_check_single_rootfs() {
+ 	fi
+ }
+ 
++if [ "$(board_name)" = 'vnpt,ew30sx' ]; then
++	RAMFS_COPY_BIN="$RAMFS_COPY_BIN jsonfilter"
++fi
++
++ew30sx_partition() {
++	local m="/sys/class/mtd/mtd$1"
++	[ "$(cat "$m/name")" = "$2" ] && [ "$(cat "$m/offset")" = "$3" ] &&
++		[ "$(cat "$m/size")" = "$4" ] && [ "$(cat "$m/erasesize")" = 65536 ] &&
++		[ "$(cat "$m/type")" = nor ] && [ "$(cat "$m/flags")" = 0xc00 ]
++}
++
++ew30sx_word() {
++	hexdump -v -s "$2" -n 4 -e '1/1 "%02x"' "$1"
++}
++
++ew30sx_check() {
++	local image="$1" size marker fit used
++	# Both profiles have the same board name. Only the writable NOR DTS qualifies.
++	ew30sx_partition 2 0:HLOS 2228224 5242880 &&
++		ew30sx_partition 3 rootfs 7471104 20971520 || return 1
++	size=$(wc -c < "$image") || return 1
++	[ "$size" -gt 5308416 ] && [ "$size" -le 25690112 ] || return 1
++	[ "$(fwtool -q -i - "$image" | jsonfilter -e '@.supported_devices[*]')" = 'vnpt,ew30sx' ] || return 1
++	[ "$(ew30sx_word "$image" 0)" = d00dfeed ] &&
++		[ "$(ew30sx_word "$image" 5242880)" = 68737173 ] || return 1
++	# padjffs2 puts the EOF marker on the last 64 KiB boundary before metadata.
++	marker=$((size / 65536 * 65536))
++	[ "$(ew30sx_word "$image" "$marker")" = deadc0de ] || return 1
++	fit=$(ew30sx_word "$image" 4) || return 1
++	[ "$((0x$fit))" -gt 40 ] && [ "$((0x$fit))" -le 5242880 ] || return 1
++	# SquashFS bytes_used is a little-endian u64 at offset 40 on this ARM64 board.
++	used=$(hexdump -v -s 5242920 -n 4 -e '1/4 "%u"' "$image") || return 1
++	[ "$(ew30sx_word "$image" 5242924)" = 00000000 ] && [ "$used" -gt 96 ] &&
++		[ "$((5242880 + (used + 65535) / 65536 * 65536))" -eq "$marker" ]
++}
++
++ew30sx_upgrade() {
++	local image="$1" size blocks
++	ew30sx_check "$image" || exit 1
++	size=$(wc -c < "$image") || exit 1
++	blocks=$((size / 65536 - 80))
++	# mtd interprets ':' as a separator, so use the checked character devices.
++	set --
++	if [ -n "$UPGRADE_BACKUP" ]; then
++		[ -s "$UPGRADE_BACKUP" ] && [ "$(wc -c < "$UPGRADE_BACKUP")" -le 262144 ] || exit 1
++		set -- -s "$((blocks * 65536))" -j "$UPGRADE_BACKUP"
++	fi
++	dd if="$image" bs=65536 skip=80 | mtd "$@" write - /dev/mtd3 || exit 1
++	dd if="$image" bs=65536 skip=80 count="$blocks" | cmp -n "$((blocks * 65536))" - /dev/mtd3 || exit 1
++	dd if="$image" bs=65536 count=80 | mtd write - /dev/mtd2 || exit 1
++	cmp -n 5242880 "$image" /dev/mtd2 || exit 1
++	sync
++}
++
+ platform_check_image() {
+ 	case "$(board_name)" in
+ 	vnpt,ew30sx)
+-		echo "EW30SX: sysupgrade is not supported for the split NOR beta"
+-		return 1
++		ew30sx_check "$1" || return 1
+ 		;;
+ 	cudy,p5-ubootmod)
+ 		cudy_p5_check_single_rootfs &&
+@@ -417,8 +470,7 @@ platform_pre_upgrade() {
+ platform_do_upgrade() {
+ 	case "$(board_name)" in
+ 	vnpt,ew30sx)
+-		echo "EW30SX: refusing to write flash via sysupgrade"
+-		return 1
++		ew30sx_upgrade "$1"
+ 		;;
+ 	avm,fritzbox-4050)
+ 		sync

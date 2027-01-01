@@ -87,19 +87,28 @@ Stock `bootipq` selects `config@mp02.1` from `0:HLOS`
 the installed SquashFS; its stock offset is not fixed.
 
 Select only `vnpt_ew30sx-nor`, enable per-device SquashFS and disable
-initramfs for this build. The profile produces two files in
+initramfs for this build. The profile produces three files in
 `bin/targets/qualcommax/ipq50xx/`:
 
 - `*-vnpt_ew30sx-nor-squashfs-kernel.itb`: kernel-only ARM64/LZMA FIT
   for HLOS, capped at 5 MiB.
 - `*-vnpt_ew30sx-nor-squashfs-rootfs.squashfs`: XZ SquashFS with an
   erase-aligned JFFS2 marker, leaving at least 512 KiB for `rootfs_data`.
+- `*-vnpt_ew30sx-nor-squashfs-sysupgrade.bin`: FIT padded to 5 MiB,
+  followed by the padded rootfs and OpenWrt metadata.
 
-The NOR DTS exposes only those two OS partitions and ART and WIFIFW, all
-read-only under Linux. In this kernel, the `rootfs` splitter registers the
-JFFS2 tail as a separate writable `rootfs_data` partition. The NOR profile
-does not contain a factory-web image or a sysupgrade installer. Never force
-sysupgrade.
+The NOR DTS permits writes to HLOS and rootfs. ART and WIFIFW remain
+read-only. Older NOR kernels expose both OS partitions read-only and require
+a separate installation through the bootloader before the first sysupgrade.
+The RAM profile cannot install this image. Never force sysupgrade.
+
+Experimental: verify the published SHA-256 and run `sysupgrade -T` on the
+combined image first. Keep a separate configuration backup and have UART,
+TFTP recovery and a verified flash dump ready. There is no A/B rollback.
+Stage 2 writes and checks SquashFS before HLOS. A power cut between writes
+can leave an unbootable pair. Configuration archives are limited to 256 KiB
+and inserted at the JFFS2 marker. Hardware upgrades and configuration
+restoration remain unverified.
 
 Wi-Fi staging uses the firmware loader's custom path under `/tmp`, not the
 persistent overlay. The path is set only after both radios' factory data

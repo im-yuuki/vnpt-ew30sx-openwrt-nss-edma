@@ -6,14 +6,16 @@ SPI-NOR). Board-specific changes live in `patches/`; CI builds the latest
 
 | Profile | Output | Purpose |
 |---|---|---|
-| `nor` | Separate kernel FIT and SquashFS root filesystem | Boots from flash. Includes LuCI over HTTPS and NSS/SQM controls. |
+| `nor` | Kernel FIT, SquashFS and experimental `sysupgrade.bin` | Boots from flash. Includes LuCI over HTTPS and NSS/SQM controls. |
 | `ram` | Initramfs FIT | Temporary boot over UART/TFTP for recovery and diagnosis. **Do not flash this FIT.** |
 
 An earlier NOR beta booted from stock U-Boot, accepted LAN SSH, and detected
 both radios. The current firmware has not been verified on hardware. Both
 profiles include full `wpad-mbedtls` with stock OpenWrt AP/WPS defaults (off,
-no key). NSS offload is enabled by default. There is no stock web installer
-or sysupgrade image. See the [bring-up notes](docs/ew30sx-ram-boot.md).
+no key). NSS offload is enabled by default. There is no stock web installer.
+**Only writable NOR builds can install `sysupgrade.bin`.** Earlier read-only
+betas require a separate first installation. Never force an upgrade.
+See the [bring-up notes](docs/ew30sx-ram-boot.md#split-nor-beta).
 
 ## Build on GitHub Actions
 
