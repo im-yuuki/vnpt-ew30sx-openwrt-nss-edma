@@ -94,9 +94,9 @@ diff --git a/target/linux/qualcommax/image/ipq50xx.mk b/target/linux/qualcommax/
 index a1dcaa3f71..532a5c19d4 100644
 --- a/target/linux/qualcommax/image/ipq50xx.mk
 +++ b/target/linux/qualcommax/image/ipq50xx.mk
-@@ -797,6 +797,22 @@ define Device/tplink_eap650-outdoor-v1
+@@ -797,6 +797,22 @@ define Device/ubnt_unifi-6-pro
  endef
- TARGET_DEVICES += tplink_eap650-outdoor-v1
+ TARGET_DEVICES += ubnt_unifi-6-pro
  
 +define Device/vnpt_ew30sx
 +	$(call Device/FitImage)
@@ -114,6 +114,6 @@ index a1dcaa3f71..532a5c19d4 100644
 +endef
 +TARGET_DEVICES += vnpt_ew30sx
 +
- define Device/tplink_re700x
+ define Device/wallys_dr5018s
  	$(call Device/FitImage)
  	$(call Device/UbiFit)

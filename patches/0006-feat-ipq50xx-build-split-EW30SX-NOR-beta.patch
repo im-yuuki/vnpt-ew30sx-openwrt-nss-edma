@@ -54,9 +54,9 @@ diff --git a/target/linux/qualcommax/image/ipq50xx.mk b/target/linux/qualcommax/
 index b11a043181..ccc05732a1 100644
 --- a/target/linux/qualcommax/image/ipq50xx.mk
 +++ b/target/linux/qualcommax/image/ipq50xx.mk
-@@ -797,23 +797,45 @@ define Device/tplink_eap650-outdoor-v1
+@@ -797,23 +797,45 @@ define Device/ubnt_unifi-6-pro
  endef
- TARGET_DEVICES += tplink_eap650-outdoor-v1
+ TARGET_DEVICES += ubnt_unifi-6-pro
  
 -define Device/vnpt_ew30sx
 -	$(call Device/FitImage)
@@ -102,7 +102,7 @@ index b11a043181..ccc05732a1 100644
 +endef
 +TARGET_DEVICES += vnpt_ew30sx-nor
 +
- define Device/tplink_re700x
+ define Device/wallys_dr5018s
  	$(call Device/FitImage)
  	$(call Device/UbiFit)
 diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/functions/ew30sx-wifi.sh b/target/linux/qualcommax/ipq50xx/base-files/lib/functions/ew30sx-wifi.sh
@@ -293,9 +293,9 @@ index 1c8c377679..71e29342a8 100644
 +		echo "EW30SX: sysupgrade is not supported for the split NOR beta"
 +		return 1
 +		;;
- 	cudy,p5|\
- 	xiaomi,mi-router-ax3000t-v2)
- 		nand_do_platform_check "$(board_name)" "$1"
+ 	cudy,p5-ubootmod)
+ 		cudy_p5_check_single_rootfs &&
+ 			nand_do_platform_check "$(board_name)" "$1"
 @@ -396,6 +400,10 @@ platform_pre_upgrade() {
  
  platform_do_upgrade() {

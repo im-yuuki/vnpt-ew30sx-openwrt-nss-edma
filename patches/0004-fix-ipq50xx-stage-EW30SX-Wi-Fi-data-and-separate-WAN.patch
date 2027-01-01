@@ -146,7 +146,7 @@ index 7b4a500b99..2d9255d501 100644
 +
  [ -n "$(uci -q get nss.general.topology)" ] && exit 0
  
- # C-3PO: a board whose switch is driven by qca8k, rtl8365mb or an8855 gets the dsa
+ # C-3PO: a board whose switch is driven by qca8k, rtl8365mb, an8855 or
 @@ -379,17 +394,6 @@ if c3po_switch_bound; then
  	exit 0
  fi
