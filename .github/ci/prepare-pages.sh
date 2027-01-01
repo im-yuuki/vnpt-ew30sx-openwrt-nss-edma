@@ -67,6 +67,12 @@ HTML
 	fi
 	for name in "${tags[@]:0:keep}"; do
 		printf '<h2>%s</h2>\n<ul>\n' "$name"
+		for flavor in nor ram; do
+			report="$name/$flavor/firmware/$flavor-verification-warnings.txt"
+			if [[ -s "$site/$report" ]]; then
+				printf '<li><strong><a href="%s">Review %s verification warnings before flashing</a></strong></li>\n' "$report" "$flavor"
+			fi
+		done
 		printf '<li>NOR: <a href="%s/nor/firmware/%s-nor-squashfs-kernel.itb">kernel FIT</a> · <a href="%s/nor/firmware/%s-nor-squashfs-rootfs.squashfs">rootfs</a>' \
 			"$name" "$prefix" "$name" "$prefix"
 		if [[ -s "$site/$name/nor/firmware/$prefix-nor-squashfs-sysupgrade.bin" ]]; then

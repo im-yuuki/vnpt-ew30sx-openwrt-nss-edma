@@ -192,7 +192,7 @@ jobs:
           path: openwrt-nss-edma/.ccache
           key: ${{ steps.ccache.outputs.cache-primary-key }}
 
-      - name: Verify firmware and collect the signed matching kmod feed
+      - name: Collect firmware and signed kmod feed with advisory checks
         working-directory: openwrt-nss-edma
         run: |
           set -euo pipefail
@@ -353,7 +353,7 @@ jobs:
               name=${file##*/}
               case "$name" in
                 sha256sums) continue ;;
-                *.itb|*.squashfs|*-sysupgrade.bin) cp "$file" "release/$name" ;;
+                *.itb|*.squashfs|*-sysupgrade.bin|*-verification-warnings.txt) cp "$file" "release/$name" ;;
                 *) cp "$file" "release/$flavor-$name" ;;
               esac
             done
@@ -365,6 +365,11 @@ jobs:
             'Use sysupgrade.bin only from a NOR build with writable HLOS and rootfs. Never force an upgrade.' \
             'Never flash the RAM FIT. Keep each profile with its own signed APK feeds.' \
             "Build log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >release-notes.md
+          for report in release/*-verification-warnings.txt; do
+            if [[ -s "$report" ]]; then
+              printf '\n**Verification warnings: review %s before flashing.**\n' "${report##*/}" >>release-notes.md
+            fi
+          done
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "EW30SX OpenWrt $TAG" --prerelease --notes-file release-notes.md \
             release/*

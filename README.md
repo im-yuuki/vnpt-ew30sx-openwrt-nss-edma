@@ -21,8 +21,9 @@ See the [bring-up notes](docs/ew30sx-ram-boot.md#split-nor-beta).
 
 On the default branch, go to **Actions → Build EW30SX firmware + signed APK
 feeds → Run workflow**. Both profiles use the same upstream commit. CI
-stops if a patch fails to apply or a required configuration is dropped,
-and updates the submodule pointer after both builds pass.
+stops on patch, configuration, build or packaging errors. Post-build checks
+emit warnings and include a `*-verification-warnings.txt` file in affected
+firmware artifacts. Review warnings before flashing.
 
 Each profile has two artifacts, firmware and its signed kmod feed, retained
 for three days. The firmware artifact includes checksums, the kernel
